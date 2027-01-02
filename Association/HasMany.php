@@ -287,26 +287,23 @@ class HasMany extends Association
             $currentEntities = $targetEntities;
         } else {
             $pkFields = (array)$this->getTarget()->getPrimaryKey();
-            /** @var array<\Cake\Datasource\EntityInterface> $currentEntities */
-            $targetEntities = (new Collection($targetEntities))
-                ->reject(
-                    function (EntityInterface $entity) use ($currentEntities, $pkFields): bool {
-                        if ($entity->isNew()) {
-                            return false;
+            $currentKeys = [];
+            $toLink = [];
+            foreach ($targetEntities as $entity) {
+                if (!$entity->isNew()) {
+                    $key = $entity->extract($pkFields);
+                    foreach ($currentEntities as $index => $current) {
+                        // Only extract keys we reach, and reuse them across incoming entities.
+                        $currentKeys[$index] ??= $current->extract($pkFields);
+                        if ($key === $currentKeys[$index]) {
+                            continue 2;
                         }
+                    }
+                }
+                $toLink[] = $entity;
+            }
 
-                        foreach ($currentEntities as $cEntity) {
-                            if ($entity->extract($pkFields) === $cEntity->extract($pkFields)) {
-                                return true;
-                            }
-                        }
-
-                        return false;
-                    },
-                )
-                ->toList();
-
-            $currentEntities = array_merge($currentEntities, $targetEntities);
+            $currentEntities = array_merge($currentEntities, $toLink);
         }
 
         $sourceEntity->set($property, $currentEntities);
